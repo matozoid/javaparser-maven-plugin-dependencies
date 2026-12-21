@@ -1,0 +1,30 @@
+name: Build
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        java: [17, 21]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Build the plugin and run it on the sample code
+        run: mvn -B -ntp package
+      - name: Check that trace lines were generated
+        run: |
+          cd use-plugin/target/generated-sources/trace-code
+          grep 'Entering abc' TestFile2.java
+          grep 'Entering add' a/b/c/TestFile1.java

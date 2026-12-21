@@ -10,6 +10,7 @@ import com.github.javaparser.utils.Log;
 import com.github.javaparser.utils.SourceRoot;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoExecutionException;
+import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
@@ -27,7 +28,7 @@ import static com.github.javaparser.utils.CodeGenerationUtils.f;
 @Mojo(name = "trace-code", defaultPhase = LifecyclePhase.GENERATE_SOURCES)
 public class TraceCodeMavenPluginMojo extends AbstractMojo {
     /**
-     * Location for the source files with added trace lines.
+     * Location of the source files that trace lines should be added to.
      */
     @Parameter(required = true)
     private File sourceDirectory;
@@ -45,16 +46,16 @@ public class TraceCodeMavenPluginMojo extends AbstractMojo {
     private MavenProject project;
 
     @Override
-    public void execute() throws MojoExecutionException {
+    public void execute() throws MojoExecutionException, MojoFailureException {
         JavaParserMavenUtils.makeJavaParserLogToMavenOutput(getLog());
         addTraceCodeToAllFiles(sourceDirectory, destinationDirectory);
     }
 
-    private void addTraceCodeToAllFiles(File sourceDirectory, File destinationDirectory) throws MojoExecutionException {
+    private void addTraceCodeToAllFiles(File sourceDirectory, File destinationDirectory) throws MojoExecutionException, MojoFailureException {
         final SourceRoot source = new SourceRoot(sourceDirectory.toPath());
         try {
+            int filesWithErrors = 0;
             for (ParseResult<CompilationUnit> parseResult : source.tryToParse()) {
-                // Only deal with files without parse errors
                 if (parseResult.isSuccessful()) {
                     parseResult.getResult().ifPresent(cu -> {
                         // Make the plugin a little noisier
@@ -62,7 +63,20 @@ public class TraceCodeMavenPluginMojo extends AbstractMojo {
                         // Do the actual logic
                         addTraceCodeToCompilationUnit(cu);
                     });
+                } else {
+                    // Report every problem, so they can all be fixed in one go
+                    filesWithErrors++;
+                    final String fileName = parseResult.getResult()
+                            .flatMap(CompilationUnit::getStorage)
+                            .map(storage -> storage.getPath().toString())
+                            .orElse("a file in " + sourceDirectory);
+                    parseResult.getProblems().forEach(problem ->
+                            getLog().error("Cannot parse " + fileName + ": " + problem.getVerboseMessage()));
                 }
+            }
+            if (filesWithErrors > 0) {
+                // Stop here, otherwise these files would silently be missing from the generated code.
+                throw new MojoFailureException(filesWithErrors + " source file(s) could not be parsed");
             }
             // Everything parsed with sourceroot is kept in a cache so that it can be saved to disk in 1 line:
             source.saveAll(destinationDirectory.toPath());

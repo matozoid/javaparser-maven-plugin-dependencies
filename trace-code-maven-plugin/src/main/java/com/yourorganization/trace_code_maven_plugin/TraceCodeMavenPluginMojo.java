@@ -1,6 +1,7 @@
 package com.yourorganization.trace_code_maven_plugin;
 
 import com.github.javaparser.ParseResult;
+import com.github.javaparser.ParserConfiguration;
 import com.github.javaparser.StaticJavaParser;
 import com.github.javaparser.ast.CompilationUnit;
 import com.github.javaparser.ast.body.MethodDeclaration;
@@ -53,6 +54,8 @@ public class TraceCodeMavenPluginMojo extends AbstractMojo {
 
     private void addTraceCodeToAllFiles(File sourceDirectory, File destinationDirectory) throws MojoExecutionException, MojoFailureException {
         final SourceRoot source = new SourceRoot(sourceDirectory.toPath());
+        // JavaParser defaults to an older Java version, so tell it which syntax to accept
+        source.getParserConfiguration().setLanguageLevel(ParserConfiguration.LanguageLevel.JAVA_21);
         try {
             int filesWithErrors = 0;
             for (ParseResult<CompilationUnit> parseResult : source.tryToParse()) {

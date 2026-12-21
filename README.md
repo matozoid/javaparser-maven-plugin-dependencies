@@ -13,7 +13,7 @@ The plugin itself simply adds a line to each method that prints its name (for "t
 * `use-plugin` is a little project that executes the plugin on some source code.
 The results can be found in its target directory.
 
-To build the plugin and run it on the sample code, use `mvn package`.
+To build the plugin and run it on the sample code, use `mvn package` with JDK 21 or later.
 The generated source ends up in `use-plugin/target/generated-sources/trace-code`.
 
 The Maven dependencies may lag behind the official releases a bit.
